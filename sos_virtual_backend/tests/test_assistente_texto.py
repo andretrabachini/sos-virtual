@@ -237,6 +237,7 @@ def test_categoria(frase, categoria):
     ("como funciona a regra 50/30/20?", "educ_orcamento"), ("como montar um orçamento?", "educ_orcamento"), ("quero sair do vermelho", "educ_dividas"), ("estou endividado", "educ_dividas"),
     ("devo investir no tesouro direto?", "educ_investir"), ("como investir?", "educ_investir"), ("como usar bem o cartão de crédito?", "educ_cartao"),
     ("o que são juros compostos?", "educ_juros"), ("vale a pena parcelar?", "educ_parcelar"),
+    ("como está minha fatura?", "fatura"), ("quanto devo no cartão?", "fatura"), ("qual o limite disponível do cartão?", "fatura"), ("minhas faturas", "fatura"),
     ("ajuda", "ajuda"), ("o que você faz?", "ajuda"), ("como funciona o sistema?", "ajuda"),
     ("oi", "saudacao"), ("bom dia", "saudacao"), ("Olá, tudo bem?", "saudacao"), ("obrigado!", "agradecimento"), ("valeu", "agradecimento"),
     ("asdfgh", "desconhecida"), ("e em outubro?", "desconhecida"), ("quanto é 2+2", "desconhecida"),

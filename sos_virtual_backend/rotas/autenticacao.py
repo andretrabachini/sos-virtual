@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 from database import db
 from extensoes import limiter, usuario_id_atual
-from modelos.modelos import Alerta, Aresta, ContaCategoria, Meta, No, Parcelamento, RedefinicaoSenha, Transacao, Usuario
+from modelos.modelos import Alerta, Aresta, ContaCategoria, Meta, No, PagamentoFatura, Parcelamento, RedefinicaoSenha, Transacao, Usuario
 from servicos.contas import nomes_das_contas, transacao_com_conta
 from servicos.email_service import enviar_email_redefinicao, enviar_email_senha_alterada
 from servicos.tempo import mes_atual
@@ -361,6 +361,7 @@ def exportar_dados():
             "data_inicio": p.data_inicio.isoformat() if p.data_inicio else None,
         } for p in usuario.parcelamentos],
         "parcelas_futuras": [a.para_dict() for a in usuario.arestas if a.projetada],
+        "faturas_pagas": [p.para_dict(nomes) for p in usuario.pagamentos_fatura],
     })
 
 
@@ -380,7 +381,7 @@ def excluir_conta():
         return _erro("senha incorreta", 403)
 
     # apaga tudo do usuario em ordem explicita (quem aponta para outras tabelas primeiro): funciona com as chaves estrangeiras do MySQL
-    for modelo in (ContaCategoria, Aresta, Transacao, Parcelamento, RedefinicaoSenha, Alerta, Meta, No):
+    for modelo in (ContaCategoria, Aresta, Transacao, Parcelamento, PagamentoFatura, RedefinicaoSenha, Alerta, Meta, No):
         modelo.query.filter_by(usuario_id=usuario.id).delete(synchronize_session=False)
     db.session.delete(usuario)
     db.session.commit()

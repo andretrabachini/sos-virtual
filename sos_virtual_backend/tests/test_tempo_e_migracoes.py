@@ -73,7 +73,8 @@ def colunas(banco):
 
 def test_migracao_acrescenta_a_coluna_sem_perder_dados(banco_antigo):
     assert "conta_id" not in colunas(banco_antigo)
-    assert aplicar_migracoes(banco_antigo) == ["transacoes.conta_id", "usuarios.saldo_inicial", "usuarios.saldo_inicial_mes"]
+    assert aplicar_migracoes(banco_antigo) == ["transacoes.conta_id", "nos.forma", "1 conta(s) reconhecida(s) como cartão de crédito pelo nome (confira no Otimizador)",
+                                                "usuarios.saldo_inicial", "usuarios.saldo_inicial_mes"]
     assert "conta_id" in colunas(banco_antigo)
     with banco_antigo.engine.connect() as con:
         linha = con.execute(text("SELECT descricao, valor, categoria, conta_id FROM transacoes")).fetchone()
@@ -167,3 +168,27 @@ def test_banco_sem_tabela_de_usuarios_nao_da_erro_no_saldo(tmp_path):
     with engine.begin() as con:
         con.execute(text("CREATE TABLE outra (id INTEGER PRIMARY KEY)"))
     assert aplicar_migracoes(BancoFalso(engine)) == []
+
+
+# ----------------------------------------------- forma da conta (conta ou cartao de credito) das contas antigas
+def test_migracao_classifica_as_contas_antigas_pelo_nome(banco_antigo):
+    with banco_antigo.engine.begin() as con:
+        con.execute(text("INSERT INTO nos VALUES (2, 1, 'Vale Alimentação', 'conta')"))
+        con.execute(text("INSERT INTO nos VALUES (3, 1, 'Conta Principal', 'conta')"))
+        con.execute(text("INSERT INTO nos VALUES (4, 1, 'Cartão de débito', 'conta')"))
+        con.execute(text("INSERT INTO nos VALUES (5, 1, 'Cartão Nubank', 'conta')"))
+        con.execute(text("INSERT INTO nos VALUES (6, 1, 'Cartão', 'categoria')"))                 # categoria nao e conta: nao e tocada
+    resultado = aplicar_migracoes(banco_antigo)
+    assert "nos.forma" in resultado and any("2 conta(s) reconhecida(s) como cartão de crédito" in r for r in resultado)
+    with banco_antigo.engine.connect() as con:
+        formas = {nome: forma for nome, forma in con.execute(text("SELECT nome, forma FROM nos"))}
+    assert formas == {"Cartão Itaú": "cartao", "Vale Alimentação": "conta", "Conta Principal": "conta", "Cartão de débito": "conta", "Cartão Nubank": "cartao", "Cartão": None}
+
+
+def test_migracao_da_forma_nao_repete_e_nao_desfaz_a_escolha_do_usuario(banco_antigo):
+    aplicar_migracoes(banco_antigo)
+    with banco_antigo.engine.begin() as con:
+        con.execute(text("UPDATE nos SET forma = 'conta' WHERE id = 1"))                    # o usuario disse que nao e cartao
+    assert aplicar_migracoes(banco_antigo) == []
+    with banco_antigo.engine.connect() as con:
+        assert con.execute(text("SELECT forma FROM nos WHERE id = 1")).scalar() == "conta"

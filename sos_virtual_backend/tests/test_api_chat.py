@@ -54,7 +54,7 @@ def test_chat_exige_login(cliente):
 
 def test_resposta_tem_os_campos_combinados(cliente, ana):
     r = diz(cliente, ana, "oi")
-    assert set(r) == {"resposta", "intencao", "lancamento", "alertas"} and r["intencao"] == "saudacao" and r["lancamento"] is None and r["alertas"] == []
+    assert set(r) == {"resposta", "intencao", "lancamento", "alertas", "pagamento"} and r["intencao"] == "saudacao" and r["lancamento"] is None and r["alertas"] == [] and r["pagamento"] is None
     assert "Ana" in r["resposta"]
 
 
@@ -484,3 +484,136 @@ def test_resumo_sem_saldo_do_passado_nao_polui_o_texto(cliente, ana):
     gasto(cliente, ana, "Salário", 1000)
     texto = diz(cliente, ana, "resumo do mês")["resposta"]
     assert "Saldo no início do mês" not in texto and "Saldo do mês: R$ 1.000,00" in texto
+
+
+# ================================================================================ cartao e fatura
+def cartao(c, h, nome="Cartão Itaú", **extra):
+    conta(c, h, nome, **extra)
+
+
+def faturas(c, h, mes=None):
+    return c.get("/api/faturas" + (f"?mes={mes}" if mes else ""), headers=h).get_json()
+
+
+def test_pagar_a_fatura_pelo_chat(cliente, ana):
+    cartao(cliente, ana, capacidade=3000)
+    gasto(cliente, ana, "Mercado", -450, conta="Cartão Itaú")
+    r = diz(cliente, ana, "paguei a fatura do Itaú de 450")
+    assert r["intencao"] == "fatura_paga" and r["lancamento"] is None and r["pagamento"]["valor"] == 450 and r["pagamento"]["cartao"] == "Cartão Itaú"
+    assert "Registrei o pagamento da fatura do Cartão Itaú: R$ 450,00, hoje." in r["resposta"]
+    assert "Falta pagar neste cartão: R$ 0,00 (limite disponível: R$ 3.000,00)." in r["resposta"] and "Desfazer" in r["resposta"]
+    assert [p["valor"] for p in faturas(cliente, ana)["pagamentos"]] == [450] and lancamentos(cliente, ana)[0]["valor"] == -450      # nenhuma despesa nova
+    assert cliente.get("/api/saldo", headers=ana).get_json()["faturas_pagas"] == 450
+
+
+def test_desfazer_o_pagamento_pelo_id_devolvido(cliente, ana):
+    cartao(cliente, ana)
+    r = diz(cliente, ana, "paguei a fatura do itaú de 100")
+    assert cliente.delete(f"/api/faturas/{r['pagamento']['id']}", headers=ana).status_code == 200
+    assert faturas(cliente, ana)["pagamentos"] == []
+
+
+def test_pagamento_parcial_e_com_data(cliente, ana):
+    cartao(cliente, ana, capacidade=1000)
+    gasto(cliente, ana, "Mercado", -500, conta="Cartão Itaú")
+    r = diz(cliente, ana, "paguei a fatura do itaú de 200 ontem")
+    ontem = hoje() - relativedelta(days=1)
+    assert f"R$ 200,00, {ontem.strftime('%d/%m/%Y')}." in r["resposta"] and "Falta pagar neste cartão: R$ 300,00 (limite disponível: R$ 700,00)." in r["resposta"]
+    assert faturas(cliente, ana)["pagamentos"][0]["data"].startswith(iso(ontem))
+
+
+def test_fatura_sem_cartao_cadastrado(cliente, ana):
+    conta(cliente, ana, "Conta Principal")
+    r = diz(cliente, ana, "paguei a fatura de 100 da conta principal")
+    assert "ainda não tem um cartão de crédito cadastrado" in r["resposta"] and r["pagamento"] is None and faturas(cliente, ana)["pagamentos"] == []
+
+
+def test_fatura_nunca_adivinha_o_cartao(cliente, ana):
+    cartao(cliente, ana)                                                                      # so existe um cartao
+    for frase in ("paguei a fatura de 100", "paguei a fatura do Nubank de 100"):
+        r = diz(cliente, ana, frase)
+        assert "De qual cartão é a fatura?" in r["resposta"] and "Cartão Itaú" in r["resposta"] and r["pagamento"] is None, frase
+    assert faturas(cliente, ana)["pagamentos"] == []
+
+
+def test_fatura_com_dois_cartoes_de_nome_parecido_pergunta(cliente, ana):
+    cartao(cliente, ana, "Cartão Itaú")
+    cartao(cliente, ana, "Itaú crédito")
+    r = diz(cliente, ana, "paguei a fatura do itaú de 100")
+    assert "mais de um cartão" in r["resposta"] and faturas(cliente, ana)["pagamentos"] == []
+
+
+@pytest.mark.parametrize("frase,trecho", [
+    ("paguei a fatura do itaú", "não achei o valor"), ("paguei a fatura do itaú de 100 e 50", "mais de um valor"), ("paguei a fatura do itaú de 0", "não é válido"),
+    ("paguei a fatura do itaú de 100 em 31/02", "não existe"), ("paguei a fatura do itaú de 100 em 10/05/2018", "5 anos atrás"),
+])
+def test_fatura_que_nao_pode_ser_registrada_nao_e_salva(cliente, ana, frase, trecho):
+    cartao(cliente, ana)
+    r = diz(cliente, ana, frase)
+    assert trecho in r["resposta"] and r["pagamento"] is None and faturas(cliente, ana)["pagamentos"] == [], frase
+
+
+def test_pergunta_sobre_fatura_nao_registra_nada(cliente, ana):
+    cartao(cliente, ana)
+    r = diz(cliente, ana, "quanto devo pagar de fatura do itaú 100?")
+    assert r["intencao"] == "fatura" and faturas(cliente, ana)["pagamentos"] == []
+
+
+def test_como_esta_a_fatura(cliente, ana):
+    cartao(cliente, ana, capacidade=3000)
+    cartao(cliente, ana, "Cartão Meli")
+    conta(cliente, ana, "Conta Principal")
+    gasto(cliente, ana, "Mercado", -450, conta="Cartão Itaú")
+    gasto(cliente, ana, "Aluguel", -1000, conta="Conta Principal")
+    r = diz(cliente, ana, "como está minha fatura?")
+    assert r["intencao"] == "fatura"
+    assert "• Cartão Itaú: R$ 450,00 em aberto (limite R$ 3.000,00, disponível R$ 2.550,00)" in r["resposta"] and "• Cartão Meli: R$ 0,00 em aberto" in r["resposta"]
+    assert "Conta Principal" not in r["resposta"] and "Total a pagar: R$ 450,00" in r["resposta"]
+    assert diz(cliente, ana, "quanto devo no cartão?")["intencao"] == "fatura"
+
+
+def test_fatura_sem_cartoes(cliente, ana):
+    assert "ainda não tem um cartão de crédito cadastrado" in diz(cliente, ana, "como está minha fatura?")["resposta"]
+
+
+def test_compra_no_cartao_pelo_chat_nao_reduz_o_saldo(cliente, ana):
+    cartao(cliente, ana, capacidade=3000)
+    gasto(cliente, ana, "Salário", 1000)
+    r = diz(cliente, ana, "gastei 100 no mercado no cartão itaú")
+    assert r["intencao"] == "registrar" and [t["conta"] for t in lancamentos(cliente, ana) if t["descricao"] == "Mercado"] == ["Cartão Itaú"]
+    saldo = diz(cliente, ana, "qual meu saldo?")["resposta"]
+    assert "O saldo está em R$ 1.000,00." in saldo and "saíram R$ 0,00" in saldo
+    assert "Compras no cartão ainda não pagas: R$ 100,00" in saldo and "só saem do saldo quando você paga a fatura" in saldo
+
+
+def test_saldo_depois_de_pagar_a_fatura(cliente, ana):
+    cartao(cliente, ana)
+    gasto(cliente, ana, "Salário", 1000)
+    gasto(cliente, ana, "Mercado", -300, conta="Cartão Itaú")
+    diz(cliente, ana, "paguei a fatura do itaú de 300")
+    saldo = diz(cliente, ana, "qual meu saldo?")["resposta"]
+    assert "saíram R$ 300,00" in saldo and "O saldo está em R$ 700,00." in saldo and "Compras no cartão ainda não pagas" not in saldo
+
+
+def test_resumo_separa_cartao_e_fatura(cliente, ana):
+    cartao(cliente, ana)
+    gasto(cliente, ana, "Salário", 5000)
+    gasto(cliente, ana, "Aluguel", -1000)
+    gasto(cliente, ana, "Mercado", -450, conta="Cartão Itaú")
+    diz(cliente, ana, "paguei a fatura do itaú de 200")
+    texto = diz(cliente, ana, "como estão meus gastos este mês?")["resposta"]
+    assert "Despesas: R$ 1.450,00 (R$ 450,00 no cartão)" in texto and "Faturas pagas: R$ 200,00" in texto
+    assert "Saldo do mês: R$ 3.800,00" in texto and "Falta pagar nos cartões: R$ 250,00" in texto             # 5000 - 1000 (a vista) - 200 (fatura)
+
+
+def test_resumo_sem_cartao_continua_igual(cliente, ana):
+    gasto(cliente, ana, "Salário", 1000)
+    gasto(cliente, ana, "Aluguel", -300)
+    texto = diz(cliente, ana, "resumo do mês")["resposta"]
+    assert "Despesas: R$ 300,00\n" in texto and "no cartão" not in texto and "Faturas pagas" not in texto and "Falta pagar" not in texto
+
+
+def test_so_paga_fatura_de_cartao_proprio(cliente, ana, bia):
+    cartao(cliente, bia, "Cartão da Bia")
+    r = diz(cliente, ana, "paguei a fatura da bia de 100")
+    assert "ainda não tem um cartão de crédito cadastrado" in r["resposta"] and faturas(cliente, bia)["pagamentos"] == []

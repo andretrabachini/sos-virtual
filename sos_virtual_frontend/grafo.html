@@ -21,6 +21,7 @@
   <section class="painel"><h2>Minhas contas e cartões</h2>
     <form id="formconta" class="form-grid">
       <div class="campo larga"><label for="cnome">Nome</label><input id="cnome" maxlength="100" placeholder="Ex.: Cartão Nubank, Conta Corrente" required></div>
+      <div class="campo"><label for="cforma">Tipo</label><select id="cforma"><option value="">Detectar pelo nome</option><option value="conta">Conta, débito ou vale</option><option value="cartao">Cartão de crédito</option></select><div class="rot" style="margin-top:.3rem">No cartão de crédito, a compra consome o limite na hora, mas só sai do saldo quando você paga a fatura.</div></div>
       <div class="campo"><label for="ccap">Limite ou saldo do mês (R$, opcional)</label><input type="number" id="ccap" step="0.01" min="0.01" placeholder="Sem limite informado"></div>
       <div class="campo"><label for="ctipo">Benefício ou custo</label><select id="ctipo"><option value="beneficio">Cashback / benefício</option><option value="custo">Juros / taxa</option></select></div>
       <div class="campo"><label for="cpct">Percentual (%)</label><input type="number" id="cpct" step="0.01" min="0" max="100" placeholder="0"></div>
@@ -60,9 +61,9 @@ const beneficio=c=>c.custo<0?'<b class="pos">Cashback de '+pctTxt(c.custo)+'</b>
 async function carregarContas(){
   minhasContas=await api('/contas');
   listac.innerHTML=minhasContas.length?minhasContas.map(c=>'<div class="painel"><div class="linha"><h3>'+esc(c.nome)+'</h3>'+beneficio(c)+'</div>'+
-    '<div class="rot">'+(c.capacidade?'Limite ou saldo do mês: '+brl(c.capacidade):'Sem limite informado')+'</div>'+
+    (c.forma==='cartao'?'<div class="rot"><span class="selo">Cartão de crédito</span> '+(c.capacidade?'Limite '+brl(c.capacidade)+' · em aberto '+brl(c.em_aberto)+' · disponível '+brl(c.disponivel):'Em aberto '+brl(c.em_aberto)+' (sem limite informado)')+'</div>':'<div class="rot">'+(c.capacidade?'Limite ou saldo do mês: '+brl(c.capacidade):'Sem limite informado')+'</div>')+
     '<div class="rot">'+regraConta(c)+'</div>'+
-    '<div class="acoes-linha"><button class="btn sec peq" data-edit="'+c.id+'">Editar</button><button class="btn perigo peq" data-del="'+c.id+'">Excluir</button></div></div>').join('')
+    '<div class="acoes-linha">'+(c.forma==='cartao'?'<a class="btn sec peq" href="transacoes.html#faturas">Pagar fatura</a>':'')+'<button class="btn sec peq" data-edit="'+c.id+'">Editar</button><button class="btn perigo peq" data-del="'+c.id+'">Excluir</button></div></div>').join('')
     :'<p class="vazio">Nenhuma conta ainda. Cadastre acima as contas e cartões que você usa.</p>';
 }
 let seqMes=0;
@@ -107,6 +108,7 @@ function limpar(){editando=null;formconta.reset();marcar([]);btnconta.textConten
 formconta.addEventListener('submit',async e=>{e.preventDefault();aviso('msg');
   const pct=parseFloat(cpct.value)||0;
   const corpo={nome:cnome.value.trim(),capacidade:ccap.value?parseFloat(ccap.value):null,custo:ctipo.value==='custo'?pct:-pct,categorias:categoriasMarcadas()};
+  if(cforma.value)corpo.forma=cforma.value;
   try{
     if(editando)await api('/contas/'+editando,{method:'PUT',body:JSON.stringify(corpo)});
     else await api('/contas',{method:'POST',body:JSON.stringify(corpo)});
@@ -119,9 +121,9 @@ document.querySelector('.presets').addEventListener('click',e=>{if(e.target.data
 listac.addEventListener('click',async e=>{const t=e.target.dataset;
   try{
     if(t.edit){const c=minhasContas.find(x=>String(x.id)===t.edit);if(!c)return;
-      editando=c.id;cnome.value=c.nome;ccap.value=c.capacidade??'';ctipo.value=c.custo>0?'custo':'beneficio';cpct.value=Math.abs(c.custo)||'';marcar(c.categorias||[]);
+      editando=c.id;cnome.value=c.nome;cforma.value=c.forma||'';ccap.value=c.capacidade??'';ctipo.value=c.custo>0?'custo':'beneficio';cpct.value=Math.abs(c.custo)||'';marcar(c.categorias||[]);
       btnconta.textContent='Salvar alterações';cancelarbox.hidden=false;cnome.focus();}
-    else if(t.del&&confirm('Excluir esta conta? As parcelas futuras projetadas a partir dela também serão removidas.')){
+    else if(t.del&&confirm((minhasContas.find(x=>String(x.id)===t.del)||{}).forma==='cartao'?'Excluir este cartão? As compras nele passam a contar como saídas do saldo; os pagamentos de fatura já feitos continuam. As parcelas futuras projetadas a partir dele também serão removidas.':'Excluir esta conta? As parcelas futuras projetadas a partir dela também serão removidas.')){
       await api('/contas/'+t.del,{method:'DELETE'});if(String(editando)===t.del)limpar();await carregarContas();calcular();avisarContasMudaram();}
   }catch(err){aviso('msg',msgErro(err),'erro');}});
 calc.addEventListener('click',calcular);

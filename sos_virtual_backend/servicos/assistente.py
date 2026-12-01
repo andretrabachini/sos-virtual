@@ -7,6 +7,7 @@ e da dicas. roda inteiro no servidor, sem enviar dados para servicos externos de
 o entendimento das frases fica em servicos/assistente_texto.py; as regras de gravacao, em servicos/lancamentos.py
 (as mesmas do formulario), entao o assistente nunca registra nada que o formulario recusaria
 """
+import re
 from collections import defaultdict
 from datetime import datetime
 from math import ceil
@@ -18,6 +19,7 @@ from modelos.modelos import Alerta, Meta, Transacao, Usuario
 from servicos import assistente_texto as T
 from servicos.categorizacao import detectar_categoria
 from servicos.contas import ContaInvalida, nomes_das_contas
+from servicos.faturas import FaturaInvalida, cartoes_do_usuario, em_aberto_por_cartao, registrar_pagamento, resumo_dos_cartoes
 from servicos.financeiro import gastos_por_categoria, limites_do_mes, resumo_mensal
 from servicos.grafos_dados import calcular_do_mes
 from servicos.importacao import projecao_mensal
@@ -32,8 +34,8 @@ INTENCOES_COM_PERIODO = {"resumo", "saldo", "receitas", "maiores", "ultimas", "a
 JANELA_DE_CONTEXTO = 3        # quantas perguntas anteriores do usuario valem para completar um "e em outubro?"
 
 
-def _resp(texto, intencao, lancamento=None, alertas=None):
-    return {"resposta": texto, "intencao": intencao, "lancamento": lancamento, "alertas": alertas or []}
+def _resp(texto, intencao, lancamento=None, alertas=None, pagamento=None):
+    return {"resposta": texto, "intencao": intencao, "lancamento": lancamento, "alertas": alertas or [], "pagamento": pagamento}
 
 
 class _Contexto:
@@ -132,6 +134,66 @@ def _registrar(ctx, msg, tipo, status, valor, span):
     return _resp(texto, "registrar", lancamento, lanc["alertas"])
 
 
+def _pagar_fatura(ctx, msg, status, valor):
+    """'paguei a fatura do Itaú de R$ 450': o dinheiro sai do saldo agora e o valor em aberto do cartão diminui"""
+    exemplo = "«paguei a fatura do Itaú de R$ 450»"
+    if status == "nenhum":
+        return _resp(f"Entendi que é o pagamento de uma fatura, mas não achei o valor. Escreva, por exemplo: {exemplo}.", "fatura_paga")
+    if status == "ambiguo":
+        return _resp(f"Encontrei mais de um valor na frase e não quero registrar errado. Envie um pagamento por vez, por exemplo: {exemplo}.", "fatura_paga")
+    if status == "invalido":
+        return _resp("Esse valor não é válido: use um valor maior que zero.", "fatura_paga")
+    data, _, erro_data = T.extrair_data(msg, ctx.hoje)
+    if erro_data:
+        return _resp(erro_data, "fatura_paga")
+    data_final = None
+    if data is not None:
+        data_final, erro = data_da_compra(data)
+        if erro:
+            return _resp(f"Não registrei: {erro}.", "fatura_paga")
+
+    cartoes = cartoes_do_usuario(ctx.uid)
+    if not cartoes:
+        return _resp("Você ainda não tem um cartão de crédito cadastrado. Cadastre no Otimizador, escolhendo o tipo «Cartão de crédito».", "fatura_paga")
+    nome, empatados, _ = T.achar_conta(msg, [c.nome for c in cartoes])
+    if empatados:
+        return _resp(f"Você citou mais de um cartão ({', '.join(empatados)}). Repita a frase informando só um.", "fatura_paga")
+    if nome is None:                    # nunca adivinha o cartao, nem quando so existe um: "fatura do Nubank" nao pode pagar o Itaú
+        return _resp(f"De qual cartão é a fatura? Você tem: {', '.join(c.nome for c in cartoes)}. Escreva, por exemplo: {exemplo}.", "fatura_paga")
+    cartao = next(c for c in cartoes if c.nome == nome)
+    try:
+        pagamento = registrar_pagamento(ctx.uid, cartao, valor, data_final)
+        db.session.commit()
+    except FaturaInvalida as e:
+        db.session.rollback()
+        return _resp(f"Não registrei o pagamento. {e}", "fatura_paga")
+
+    quando = "hoje" if data is None or data == ctx.hoje else data.strftime("%d/%m/%Y")
+    aberto = max(em_aberto_por_cartao(ctx.uid).get(cartao.id, 0.0), 0.0)
+    texto = f"Registrei o pagamento da fatura do {cartao.nome}: {brl(valor)}, {quando}. O valor saiu do seu saldo nessa data.\n"
+    texto += f"Falta pagar neste cartão: {brl(aberto)}" + (f" (limite disponível: {brl(cartao.capacidade - aberto)})." if cartao.capacidade is not None else ".")
+    texto += "\nSe algo estiver errado, toque em Desfazer ou ajuste em Transações."
+    registro = {"id": pagamento.id, "cartao": cartao.nome, "valor": valor, "data": pagamento.data.isoformat()}
+    return _resp(texto, "fatura_paga", pagamento=registro)
+
+
+def _fatura(ctx, **_):
+    cartoes = resumo_dos_cartoes(ctx.uid)
+    if not cartoes:
+        return _resp("Você ainda não tem um cartão de crédito cadastrado. Cadastre no Otimizador, escolhendo o tipo «Cartão de crédito»: "
+                     "as compras nele consomem o limite na data da compra e só saem do saldo quando você paga a fatura.", "fatura")
+    linhas = ["Seus cartões de crédito:"]
+    for c in cartoes:
+        linha = f"• {c['nome']}: {brl(c['em_aberto'])} em aberto"
+        if c["disponivel"] is not None:
+            linha += f" (limite {brl(c['capacidade'])}, disponível {brl(c['disponivel'])})"
+        linhas.append(linha)
+    total = sum(c["em_aberto"] for c in cartoes)
+    linhas.append(f"Total a pagar: {brl(total)}. Esse valor só sai do seu saldo quando a fatura for paga.")
+    linhas.append("Para registrar o pagamento, escreva, por exemplo, «paguei a fatura do Itaú de R$ 450».")
+    return _resp("\n".join(linhas), "fatura")
+
+
 def _valor_sem_verbo(valor):
     return _resp(f"Encontrei o valor {brl(valor)}, mas não sei se é um gasto ou uma receita. Escreva, por exemplo: {EXEMPLO_GASTO} ou «recebi R$ 3.000 de salário».", "registrar")
 
@@ -149,10 +211,15 @@ def _resumo(ctx, mes, **_):
     linhas = [f"Resumo de {nome}:"]
     if com_saldo:
         linhas.append(f"• Saldo no início do mês: {brl(s['saldo_anterior'])}")
-    linhas += [f"• Receitas: {brl(r['receita'])}", f"• Despesas: {brl(r['despesa'])}",
-               f"• Saldo do mês: {brl(r['saldo'])}" + (" (no vermelho)" if r["saldo"] < 0 else "")]
+    linhas += [f"• Receitas: {brl(r['receita'])}",
+               f"• Despesas: {brl(r['despesa'])}" + (f" ({brl(s['despesa_cartao'])} no cartão)" if s["despesa_cartao"] else "")]
+    if s["faturas_pagas"]:
+        linhas.append(f"• Faturas pagas: {brl(s['faturas_pagas'])}")
+    linhas.append(f"• Saldo do mês: {brl(r['saldo'])}" + (" (no vermelho)" if r["saldo"] < 0 else ""))
     if com_saldo:
         linhas.append(f"• Saldo no fim do mês: {brl(s['saldo_final'])}" + (" (no vermelho)" if s["saldo_final"] < 0 else ""))
+    if s["cartao_em_aberto"]:
+        linhas.append(f"Falta pagar nos cartões: {brl(s['cartao_em_aberto'])} (só sai do saldo quando a fatura for paga).")
     categorias = sorted(gastos_por_categoria(ctx.uid, mes).items(), key=lambda x: -x[1])[:3]
     if categorias:
         linhas.append("Onde mais gastou: " + "; ".join(f"{c} {brl(v)} ({percentual(v, r['despesa'])}%)" for c, v in categorias) + ".")
@@ -181,8 +248,12 @@ def _saldo(ctx, mes, **_):
         return _resp(f"Ainda não há lançamentos até {nome} para calcular o saldo. Registre uma receita ou um gasto, por exemplo, {EXEMPLO_GASTO}. "
                      "Se você já tinha dinheiro em conta antes de usar o sistema, informe o saldo inicial em Minha conta > Perfil.", "saldo")
     verbo = "está em" if mes == ctx.mes_atual else "ficou em" if mes < ctx.mes_atual else "deve ficar em"
-    texto = (f"Em {nome}: começou com {brl(s['saldo_anterior'])}, entraram {brl(s['receita'])} e saíram {brl(s['despesa'])}. "
+    saiu = s["despesa_a_vista"] + s["faturas_pagas"]
+    texto = (f"Em {nome}: começou com {brl(s['saldo_anterior'])}, entraram {brl(s['receita'])} e saíram {brl(saiu)}. "
              f"O saldo {verbo} {brl(s['saldo_final'])}" + (" (no vermelho)." if s["saldo_final"] < 0 else "."))
+    if s["cartao_em_aberto"]:                              # so avisa quando ainda ha algo por pagar
+        texto += (f"\nCompras no cartão ainda não pagas: {brl(s['cartao_em_aberto'])}. Elas consomem o limite na data da compra, "
+                  "mas só saem do saldo quando você paga a fatura.")
     if not s["saldo_inicial_informado"]:
         texto += "\nSe você já tinha dinheiro em conta antes de usar o sistema, informe o saldo inicial em Minha conta > Perfil para o saldo bater com o do seu banco."
     return _resp(texto, "saldo")
@@ -420,6 +491,7 @@ AJUDA = ("Posso ajudar com:\n"
          "• Seus números: «como estão meus gastos este mês?», «qual meu saldo?», «quanto gastei com alimentação no mês passado?», «maiores gastos», «últimas transações», «quanto recebi em outubro?».\n"
          "• Metas, alertas e parcelas: «minhas metas», «meus alertas», «tenho parcelas nos próximos meses?».\n"
          "• Qual conta usar: «qual cartão devo usar para pagar minhas despesas?».\n"
+         "• Cartão de crédito: «como está minha fatura?», «paguei a fatura do Itaú de R$ 450».\n"
          "• Dicas e educação financeira: «me dê dicas para economizar», «como montar uma reserva de emergência?», «como funciona a regra 50/30/20?».\n"
          "Tudo roda no próprio sistema: nenhum dado seu é enviado a serviços externos.")
 
@@ -437,7 +509,7 @@ def _tratar(ctx, intencao, msg, anterior=None):
         return _gasto_categoria(ctx, mes=mes, categoria=categoria)
     if intencao in EDUCACAO:
         return _resp(EDUCACAO[intencao], intencao)
-    simples = {"resumo": _resumo, "saldo": _saldo, "receitas": _receitas, "ultimas": _ultimas, "maiores": _maiores, "metas": _metas, "alertas": _alertas,
+    simples = {"resumo": _resumo, "saldo": _saldo, "fatura": _fatura, "receitas": _receitas, "ultimas": _ultimas, "maiores": _maiores, "metas": _metas, "alertas": _alertas,
                "parcelas": _parcelas, "otimizar": _otimizar, "dicas": _dicas, "reserva": _reserva}
     if intencao in simples:
         return simples[intencao](ctx, mes=mes, categoria=categoria)
@@ -472,6 +544,8 @@ def responder(usuario_id, mensagem, historico=()):
     status, valor, span = T.extrair_valor(msg)
     pergunta = T.eh_pergunta(msg)
 
+    if tipo == "despesa" and not pergunta and re.search(r"\bfatura\b", T.alinhado(msg)):
+        return _pagar_fatura(ctx, msg, status, valor)
     if tipo and not pergunta:
         return _registrar(ctx, msg, tipo, status, valor, span)
 

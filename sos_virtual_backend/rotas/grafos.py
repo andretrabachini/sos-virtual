@@ -5,8 +5,10 @@ from sqlalchemy.exc import IntegrityError
 
 from database import db
 from extensoes import limiter, usuario_id_atual
-from modelos.modelos import Aresta, ContaCategoria, No, Parcelamento, Transacao
+from modelos.modelos import Aresta, ContaCategoria, No, PagamentoFatura, Parcelamento, Transacao
+from servicos.faturas import em_aberto_por_cartao
 from servicos.financeiro import CATEGORIAS
+from servicos.formas import FORMAS
 from servicos.grafos_dados import calcular_do_mes as _calcular, categorias_por_conta as _categorias_por_conta, contas_do_usuario as _contas_do_usuario, movimentos_do_mes as _movimentos_do_mes
 from servicos.tempo import mes_atual
 from validacao import VALOR_MAX, corpo_json, erro, mes_valido, numero, texto
@@ -18,9 +20,13 @@ MAX_CONTAS = 20   # mantem o grafo pequeno e a resposta rapida
 
 # ------------------------------------------------------------------ contas (nos do tipo 'conta')
 
-def _conta_dict(conta, mapa):
+def _conta_dict(conta, mapa, abertos=None):
     dados = conta.para_dict()
     dados["categorias"] = mapa.get(conta.id, [])     # lista vazia = qualquer categoria
+    if conta.forma == "cartao":                      # cartao de credito: quanto ja foi gasto e ainda nao foi pago, e o que resta do limite
+        a_pagar = max((abertos or {}).get(conta.id, 0.0), 0.0)
+        dados["em_aberto"] = round(a_pagar, 2)
+        dados["disponivel"] = None if conta.capacidade is None else round(conta.capacidade - a_pagar, 2)
     return dados
 
 
@@ -50,6 +56,12 @@ def _validar_campos(dados, nome_obrigatorio):
             return None, "percentual inválido (entre -100 e 100)"
         campos["custo"] = custo
 
+    if "forma" in dados:
+        # conta (o valor sai do saldo na hora) ou cartao de credito (so sai quando a fatura e paga)
+        if dados["forma"] not in FORMAS:
+            return None, "tipo da conta inválido (use conta ou cartao)"
+        campos["forma"] = dados["forma"]
+
     if "categorias" in dados:
         # categorias que a conta aceita (ex.: vale-alimentacao -> ["Alimentação"]); vazio/nulo = qualquer uma
         bruto = dados["categorias"]
@@ -77,7 +89,8 @@ def _gravar_categorias(usuario_id, conta_id, categorias):
 def listar_contas():
     usuario_id = usuario_id_atual()
     mapa = _categorias_por_conta(usuario_id)
-    return jsonify([_conta_dict(c, mapa) for c in _contas_do_usuario(usuario_id)])
+    abertos = em_aberto_por_cartao(usuario_id)
+    return jsonify([_conta_dict(c, mapa, abertos) for c in _contas_do_usuario(usuario_id)])
 
 
 @grafos_bp.route("/contas", methods=["POST"])
@@ -103,6 +116,7 @@ def criar_conta():
         nome=campos["nome"],
         capacidade=campos.get("capacidade"),
         custo=campos.get("custo", 0.0),
+        forma=campos.get("forma"),                  # sem forma: deduzida do nome ("Cartão Itaú" -> cartao)
     )
     db.session.add(nova)
     try:
@@ -112,7 +126,7 @@ def criar_conta():
     except IntegrityError:
         db.session.rollback()
         return erro("já existe uma conta com esse nome", 409)
-    return jsonify(_conta_dict(nova, _categorias_por_conta(usuario_id))), 201
+    return jsonify(_conta_dict(nova, _categorias_por_conta(usuario_id), em_aberto_por_cartao(usuario_id))), 201
 
 
 @grafos_bp.route("/contas/<int:conta_id>", methods=["PUT"])
@@ -135,7 +149,7 @@ def editar_conta(conta_id):
             return erro("já existe uma conta com esse nome", 409)
 
     nome_antigo = conta.nome
-    for campo in ("nome", "capacidade", "custo"):
+    for campo in ("nome", "capacidade", "custo", "forma"):
         if campo in campos:
             setattr(conta, campo, campos[campo])
     if "nome" in campos and campos["nome"] != nome_antigo:
@@ -147,7 +161,7 @@ def editar_conta(conta_id):
     except IntegrityError:
         db.session.rollback()
         return erro("já existe uma conta com esse nome", 409)
-    return jsonify(_conta_dict(conta, _categorias_por_conta(usuario_id)))
+    return jsonify(_conta_dict(conta, _categorias_por_conta(usuario_id), em_aberto_por_cartao(usuario_id)))
 
 
 @grafos_bp.route("/contas/<int:conta_id>", methods=["DELETE"])
@@ -161,6 +175,9 @@ def excluir_conta(conta_id):
     Aresta.query.filter_by(usuario_id=usuario_id, origem_id=conta.id).delete(synchronize_session=False)
     # as compras pagas nessa conta continuam existindo, so ficam "sem conta" de novo
     Transacao.query.filter_by(usuario_id=usuario_id, conta_id=conta.id).update({"conta_id": None}, synchronize_session=False)
+    # os pagamentos de fatura ja feitos continuam existindo (o dinheiro saiu), so perdem a ligacao com a conta ou o cartao
+    PagamentoFatura.query.filter_by(usuario_id=usuario_id, cartao_id=conta.id).update({"cartao_id": None}, synchronize_session=False)
+    PagamentoFatura.query.filter_by(usuario_id=usuario_id, conta_id=conta.id).update({"conta_id": None}, synchronize_session=False)
     db.session.delete(conta)
     db.session.commit()
     return jsonify({"mensagem": "conta removida"})

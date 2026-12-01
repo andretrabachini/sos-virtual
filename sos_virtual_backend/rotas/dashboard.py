@@ -47,7 +47,10 @@ def dados_dashboard():
         "mes": mes,
         "receita_total": resumo["receita"],
         "despesa_total": resumo["despesa"],
-        "saldo": resumo["saldo"],                      # so o que aconteceu no mes
+        "saldo": saldos["saldo_do_mes"],               # so o que mexeu no saldo no mes (compras no cartao so entram quando a fatura e paga)
+        "despesa_cartao": saldos["despesa_cartao"],    # compras no cartao de credito neste mes (ainda nao saem do saldo)
+        "faturas_pagas": saldos["faturas_pagas"],      # faturas pagas neste mes (saem do saldo)
+        "cartao_em_aberto": saldos["cartao_em_aberto"],  # o que falta pagar nos cartoes no fim do mes
         "saldo_anterior": saldos["saldo_anterior"],    # saldo no inicio do mes (null se desconhecido)
         "saldo_final": saldos["saldo_final"],          # saldo no fim do mes = anterior + receitas - despesas
         "por_categoria": por_categoria,

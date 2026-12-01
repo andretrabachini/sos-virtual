@@ -1,5 +1,9 @@
+from sqlalchemy import event
+
 from database import db
 from datetime import datetime
+
+from servicos.formas import forma_pelo_nome
 
 from servicos.tempo import agora
 
@@ -36,6 +40,7 @@ class Usuario(db.Model):
     redefinicoes = db.relationship("RedefinicaoSenha", backref="usuario", lazy=True, cascade="all, delete-orphan")
     contas_categorias = db.relationship("ContaCategoria", backref="usuario", lazy=True, cascade="all, delete-orphan")
     parcelamentos = db.relationship("Parcelamento", backref="usuario", lazy=True, cascade="all, delete-orphan")
+    pagamentos_fatura = db.relationship("PagamentoFatura", backref="usuario", lazy=True, cascade="all, delete-orphan")
 
     def para_dict(self):
         return {
@@ -155,14 +160,25 @@ class No(db.Model):
     # custo = percentual por R$ movimentado: negativo = cashback/beneficio, positivo = juros/taxa
     custo = db.Column(db.Float, default=0.0)
 
+    # so para contas: "conta" (o valor sai do saldo na hora) ou "cartao" (cartao de credito: o valor so sai do saldo
+    # quando a fatura e paga). se nao for informada, e deduzida do nome ao gravar (veja o evento logo abaixo)
+    forma = db.Column(db.String(10), nullable=True)
+
     def para_dict(self):
         return {
             "id": self.id,
             "nome": self.nome,
             "tipo": self.tipo,
             "capacidade": self.capacidade,
-            "custo": self.custo
+            "custo": self.custo,
+            "forma": self.forma or ("conta" if self.tipo == "conta" else None)
         }
+
+
+@event.listens_for(No, "before_insert")
+def _forma_da_conta(mapper, conexao, alvo):
+    if alvo.tipo == "conta" and not alvo.forma:
+        alvo.forma = forma_pelo_nome(alvo.nome)
 
 
 # tabela de arestas — as ligacoes direcionadas do grafo: de onde o dinheiro sai e para onde vai
@@ -202,6 +218,33 @@ class Aresta(db.Model):
             "projetada": self.projetada,
             "parcela_atual": self.parcela_atual,
             "total_parcelas": self.total_parcelas
+        }
+
+
+# pagamentos de fatura de cartao de credito: o dinheiro SAI do saldo na data do pagamento e a divida do cartao diminui
+# nao e uma despesa nova: as compras ja foram contadas (por categoria) na data em que foram feitas
+class PagamentoFatura(db.Model):
+    __tablename__ = "pagamentos_fatura"
+
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey("usuarios.id"), nullable=False, index=True)
+    # o cartao pago e a conta de onde o dinheiro saiu (opcional); se um deles for excluido, o pagamento continua existindo
+    cartao_id = db.Column(db.Integer, db.ForeignKey("nos.id", ondelete="SET NULL"), nullable=True, index=True)
+    conta_id = db.Column(db.Integer, db.ForeignKey("nos.id", ondelete="SET NULL"), nullable=True)
+    valor = db.Column(db.Numeric(12, 2, asdecimal=False), nullable=False)       # sempre positivo
+    data = db.Column(db.DateTime, default=agora, index=True)
+    criado_em = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def para_dict(self, nomes=None):
+        nomes = nomes or {}
+        return {
+            "id": self.id,
+            "cartao_id": self.cartao_id,
+            "cartao": nomes.get(self.cartao_id),
+            "conta_id": self.conta_id,
+            "conta": nomes.get(self.conta_id),
+            "valor": float(self.valor),
+            "data": self.data.isoformat() if self.data else None,
         }
 
 

@@ -25,15 +25,15 @@
 <script>
 let hist=[],ocupado=false;
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d;}
-// "Desfazer" e "Ver em Transações" embaixo do lançamento que o assistente acabou de registrar
-function acoesDoLancamento(bolha,l){
+// "Desfazer" e um link embaixo do que o assistente acabou de registrar (um lançamento ou o pagamento de uma fatura)
+function acoes(bolha,rota,desfeito,inexistente,destino,rotulo){
   const caixa=document.createElement('div');caixa.className='acoes-chat';
   const desfazer=document.createElement('button');desfazer.type='button';desfazer.className='btn sec peq';desfazer.textContent='Desfazer';
-  const ver=document.createElement('a');ver.href='transacoes.html';ver.textContent='Ver em Transações';
+  const ver=document.createElement('a');ver.href=destino;ver.textContent=rotulo;
   desfazer.addEventListener('click',async()=>{
     desfazer.disabled=true;
-    try{await api('/transacoes/'+l.id,{method:'DELETE'});caixa.remove();add('Pronto, desfiz o lançamento "'+l.descricao+'" ('+brl(Math.abs(l.valor))+').','ia');}
-    catch(e){caixa.remove();add(/não encontrado/i.test(e.message)?'Esse lançamento já não existe.':msgErro(e),'ia');}
+    try{await api(rota,{method:'DELETE'});caixa.remove();add(desfeito,'ia');}
+    catch(e){caixa.remove();add(/não encontrad/i.test(e.message)?inexistente:msgErro(e),'ia');}
   });
   caixa.append(desfazer,ver);bolha.appendChild(caixa);msgs.scrollTop=msgs.scrollHeight;
 }
@@ -45,7 +45,8 @@ async function enviar(texto){
   try{
     const d=await api('/chat',{method:'POST',body:JSON.stringify({mensagem:texto,historico:hist.slice(-10)})});
     esp.textContent=d.resposta||'Não entendi, pode repetir?';hist.push({role:'assistant',content:esp.textContent});
-    if(d.lancamento)acoesDoLancamento(esp,d.lancamento);
+    if(d.lancamento)acoes(esp,'/transacoes/'+d.lancamento.id,'Pronto, desfiz o lançamento "'+d.lancamento.descricao+'" ('+brl(Math.abs(d.lancamento.valor))+').','Esse lançamento já não existe.','transacoes.html','Ver em Transações');
+    if(d.pagamento)acoes(esp,'/faturas/'+d.pagamento.id,'Pronto, desfiz o pagamento da fatura do '+d.pagamento.cartao+' ('+brl(d.pagamento.valor)+').','Esse pagamento já não existe.','transacoes.html#faturas','Ver faturas');
     mostrarAlertas(d.alertas);                                   // o mesmo pop-up de limite do formulário de Transações
   }catch(e){esp.textContent=e instanceof TypeError?msgErro(e):/404|Not Found/i.test(e.message)?'O assistente não está disponível neste servidor (a rota /api/chat não existe). Atualize o backend.':e.message;hist.pop();}
   ocupado=false;env.disabled=false;txt.focus();

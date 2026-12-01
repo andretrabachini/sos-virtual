@@ -1,4 +1,5 @@
 import os
+import re
 from datetime import timedelta
 
 from dotenv import load_dotenv
@@ -127,6 +128,7 @@ from rotas.parcelamentos import parcelamentos_bp
 from rotas.modelos import modelos_bp
 from rotas.chat import chat_bp
 from rotas.saldo import saldo_bp
+from rotas.faturas import faturas_bp
 
 app.register_blueprint(auth_bp)
 app.register_blueprint(transacoes_bp)
@@ -139,6 +141,7 @@ app.register_blueprint(parcelamentos_bp)
 app.register_blueprint(modelos_bp)
 app.register_blueprint(chat_bp)
 app.register_blueprint(saldo_bp)
+app.register_blueprint(faturas_bp)
 
 if __name__ == "__main__":
     with app.app_context():
@@ -146,7 +149,8 @@ if __name__ == "__main__":
         db.create_all()
         from servicos.migracoes import aplicar_migracoes
         for novidade in aplicar_migracoes(db):
-            print(f"banco atualizado: criada a coluna {novidade}")
+            # "tabela.coluna" = coluna criada; qualquer outra coisa ja e uma frase pronta
+            print(f"banco atualizado: criada a coluna {novidade}" if re.fullmatch(r"\w+\.\w+", novidade) else f"banco atualizado: {novidade}")
         print("banco de dados pronto")
 
     # debug so liga se o .env pedir (FLASK_DEBUG=1), e o servidor so escuta

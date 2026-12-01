@@ -121,7 +121,8 @@ def test_dias_de_virada_de_mes_caem_no_mes_certo(cliente, ana):
 
 def test_historico_vazio(cliente, ana):
     s = saldo(cliente, ana)
-    assert s == {"mes": mes(0), "saldo_anterior": 0, "receita": 0, "despesa": 0, "saldo_do_mes": 0, "saldo_final": 0, "saldo_inicial_informado": False}
+    assert s == {"mes": mes(0), "saldo_anterior": 0, "receita": 0, "despesa": 0, "despesa_cartao": 0, "despesa_a_vista": 0, "faturas_pagas": 0,
+                 "saldo_do_mes": 0, "saldo_final": 0, "cartao_em_aberto": 0, "saldo_inicial_informado": False}
 
 
 def test_soma_sem_erro_de_centavos(cliente, ana):
@@ -131,8 +132,9 @@ def test_soma_sem_erro_de_centavos(cliente, ana):
 
 
 def test_compras_em_qualquer_conta_ou_sem_conta_contam(cliente, ana):
-    cliente.post("/api/contas", headers=ana, json={"nome": "Cartão Itaú"})
-    lanca(cliente, ana, "No cartão", -100, em(-1), conta="Cartão Itaú")
+    """conta corrente, debito, vale ou sem conta: o valor sai do saldo na hora (o cartao de credito tem as regras proprias, em test_api_cartoes)"""
+    cliente.post("/api/contas", headers=ana, json={"nome": "Conta Itaú", "forma": "conta"})
+    lanca(cliente, ana, "Na conta", -100, em(-1), conta="Conta Itaú")
     lanca(cliente, ana, "Sem conta", -50, em(-1))
     lanca(cliente, ana, "Salário", 400, em(-1))
     assert saldo(cliente, ana)["saldo_anterior"] == 250

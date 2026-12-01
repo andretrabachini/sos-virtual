@@ -44,6 +44,18 @@ def _ligar_compras_parceladas_antigas(engine):
     return atualizados             # quantos lancamentos realmente foram ligados
 
 
+def _classificar_contas_antigas(engine):
+    """da a cada conta ja existente a forma deduzida do nome. devolve quantas viraram cartao"""
+    from servicos.formas import forma_pelo_nome
+    cartoes = 0
+    with engine.begin() as con:
+        for id_, nome in list(con.execute(text("SELECT id, nome FROM nos WHERE tipo = 'conta'"))):
+            forma = forma_pelo_nome(nome)
+            cartoes += forma == "cartao"
+            con.execute(text("UPDATE nos SET forma = :f WHERE id = :i"), {"f": forma, "i": id_})
+    return cartoes
+
+
 def aplicar_migracoes(db):
     """devolve a lista do que foi criado (vazia quando o banco ja esta em dia)"""
     engine, aplicadas = db.engine, []
@@ -81,6 +93,23 @@ def aplicar_migracoes(db):
         ligadas = _ligar_compras_parceladas_antigas(engine)
         if ligadas:
             aplicadas.append(f"{ligadas} lançamento(s) de compras parceladas antigas ligado(s) ao cartão em que foram cadastrados")
+
+    # nos.forma: conta ou cartao de credito. as contas que ja existiam sao classificadas pelo nome ("Cartão Itaú" -> cartao)
+    colunas = _colunas(engine, "nos")
+    if colunas is not None and "forma" not in colunas:
+        try:
+            with engine.begin() as con:
+                con.execute(text("ALTER TABLE nos ADD COLUMN forma VARCHAR(10) NULL"))
+        except Exception as erro:
+            raise RuntimeError(
+                "Nao consegui atualizar o banco automaticamente. Rode isto no MySQL e suba o servidor de novo:\n"
+                "  ALTER TABLE nos ADD COLUMN forma VARCHAR(10) NULL;\n"
+                f"(erro original: {erro})"
+            ) from erro
+        aplicadas.append("nos.forma")
+        cartoes = _classificar_contas_antigas(engine)
+        if cartoes:
+            aplicadas.append(f"{cartoes} conta(s) reconhecida(s) como cartão de crédito pelo nome (confira no Otimizador)")
 
     # usuarios.saldo_inicial e usuarios.saldo_inicial_mes: o saldo com que o usuario comecou
     colunas = _colunas(engine, "usuarios")
