@@ -12,3 +12,4 @@ python-dateutil==2.9.0.post0
 tzdata
 openpyxl==3.1.5
 defusedxml==0.7.1
+gunicorn==23.0.0
