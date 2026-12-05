@@ -1,4 +1,6 @@
 import os
+import hashlib
+import hmac
 import re
 from datetime import timedelta
 
@@ -52,6 +54,20 @@ CORS(app, resources={r"/api/*": {"origins": origens}})
 db.init_app(app)
 jwt = JWTManager(app)
 limiter.init_app(app)
+
+
+@jwt.token_in_blocklist_loader
+def token_revogado(cabecalho, dados):
+    from modelos.modelos import Usuario
+    try:
+        usuario = db.session.get(Usuario, int(dados["sub"]))
+    except (ValueError, TypeError, KeyError):
+        return True
+    if usuario is None:
+        return True
+    esperado = hmac.new(chave_jwt.encode(), usuario.senha_hash.encode(), hashlib.sha256).hexdigest()
+    versao = dados.get("sv")
+    return not isinstance(versao, str) or not hmac.compare_digest(versao, esperado)
 
 
 # ---------- respostas de erro do JWT (sempre 401 + JSON no padrao do front) ----------
