@@ -1,4 +1,4 @@
-// Cadastro (cadastro.html)
+// Cadastro (/cadastro)
 Auth.redirecionarSeLogado();
 
 const form = document.getElementById('form-cadastro');
@@ -35,7 +35,7 @@ form.addEventListener('submit', async e => {
       body: { nome, email, senha, renda_mensal: renda, lgpd_aceito: true }
     });
     Auth.salvarSessao(token, usuario);
-    location.href = 'dashboard.html';
+    location.href = '/dashboard';
   } catch (err) {
     mostrarErro(err.message);
     btn.disabled = false; btn.textContent = 'Criar conta grátis →';

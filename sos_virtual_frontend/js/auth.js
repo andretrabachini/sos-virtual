@@ -10,17 +10,17 @@ const Auth = {
 
   // Chame no topo de toda página interna.
   exigirLogin() {
-    if (!this.token()) location.replace('index.html#login');
+    if (!this.token()) location.replace('/#login');
   },
 
   // Chame em index/cadastro: quem já está logado vai direto ao painel.
   redirecionarSeLogado() {
-    if (this.token()) location.replace('dashboard.html');
+    if (this.token()) location.replace('/dashboard');
   },
 
   sair(expirou = false) {
     localStorage.removeItem('sosv_token');
     localStorage.removeItem('sosv_usuario');
-    location.replace('index.html' + (expirou ? '?sessao=expirada' : '') + '#login');
+    location.replace('/' + (expirou ? '?sessao=expirada' : '') + '#login');
   },
 };

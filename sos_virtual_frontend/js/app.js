@@ -5,7 +5,7 @@ const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // protege as páginas logadas: sem token, volta para o login
-if (document.body.dataset.pagina && !localStorage.getItem('sosv_token')) location.replace('login.html');
+if (document.body.dataset.pagina && !localStorage.getItem('sosv_token')) location.replace('/login');
 
 function usuarioAtual() {
   try { return JSON.parse(localStorage.getItem('sosv_usuario')) || {}; } catch { return {}; }
@@ -32,7 +32,7 @@ async function api(rota, opcoes = {}) {
 function sair() {
   localStorage.removeItem('sosv_token');
   localStorage.removeItem('sosv_usuario');
-  location.href = 'login.html';
+  location.href = '/login';
 }
 
 // monta o menu lateral em <aside id="menu"> e marca a página atual (body data-pagina="...")
@@ -40,18 +40,18 @@ function sair() {
   const alvo = document.getElementById('menu');
   if (!alvo) return;
   const links = [
-    ['dashboard', 'Painel', 'dashboard.html'],
-    ['transacoes', 'Transações', 'transacoes.html'],
-    ['metas', 'Metas', 'metas.html'],
-    ['alertas', 'Alertas', 'alertas.html'],
-    ['otimizador', 'Otimizador', 'grafo.html'],
-    ['assistente', 'Assistente', 'assistente.html']
+    ['dashboard', 'Painel', '/dashboard'],
+    ['transacoes', 'Transações', '/transacoes'],
+    ['metas', 'Metas', '/metas'],
+    ['alertas', 'Alertas', '/alertas'],
+    ['otimizador', 'Otimizador', '/grafo'],
+    ['assistente', 'Assistente', '/assistente']
   ];
   const atual = document.body.dataset.pagina;
   const u = usuarioAtual();
   alvo.className = 'side';
   alvo.innerHTML =
-    '<a class="logo" href="dashboard.html">SOS<i>Virtual</i></a>' +
+    '<a class="logo" href="/dashboard">SOS<i>Virtual</i></a>' +
     links.map(([id, nome, url]) =>
       `<a class="nav${id === atual ? ' ativo' : ''}" href="${url}">${nome}</a>`).join('') +
     '<button type="button" class="nav nav-conta" data-abrir-conta>Conta</button>' +
@@ -150,7 +150,7 @@ function mostrarAlertas(lista) {
       '<div class="barra perigo"><i style="width:100%"></i></div>' +
       '<div class="linha"><span>Gasto: <b>' + brl(a.gasto) + '</b></span><span>Limite: ' + brl(a.limite) + '</span></div>' +
       '<div class="neg">' + (a.excesso > 0 ? brl(a.excesso) + ' acima do limite' : 'Chegou exatamente ao limite') + '</div></div>').join('') + '</div>' +
-    '<div class="alerta-acoes"><a class="btn sec" href="alertas.html">Ver alertas</a><button type="button" class="btn" id="alerta-ok">Entendi</button></div></div>';
+    '<div class="alerta-acoes"><a class="btn sec" href="/alertas">Ver alertas</a><button type="button" class="btn" id="alerta-ok">Entendi</button></div></div>';
   document.body.appendChild(fundo);
 
   const fechar = () => { document.removeEventListener('keydown', teclado); fundo.remove(); if (voltarPara && voltarPara.focus) voltarPara.focus(); };

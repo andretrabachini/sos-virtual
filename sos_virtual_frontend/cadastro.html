@@ -11,7 +11,7 @@
 <style>body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}.lgpd{display:flex;gap:.6rem;align-items:flex-start;margin-bottom:1.2rem;font-size:.88rem;color:var(--ink2)}.lgpd input{margin-top:.25rem;accent-color:var(--brand)}</style>
 </head><body>
 <div class="caixa">
-  <a class="logo" href="index.html">SOS<i>Virtual</i></a>
+  <a class="logo" href="/">SOS<i>Virtual</i></a>
   <form id="form" novalidate>
     <h1>Criar conta</h1><p class="sub">Leva menos de um minuto.</p>
     <div id="msg" class="aviso erro" hidden role="alert"></div>
@@ -20,14 +20,14 @@
     <div class="campo"><label for="renda">Renda mensal (opcional)</label><input type="number" id="renda" min="0" step="0.01" placeholder="0,00"></div>
     <div class="campo"><label for="senha">Senha</label><input type="password" id="senha" autocomplete="new-password" placeholder="Mínimo 8 caracteres" required><div class="forca"><i id="forca"></i></div></div>
     <div class="campo"><label for="senha2">Confirmar senha</label><input type="password" id="senha2" autocomplete="new-password" required></div>
-    <label class="lgpd"><input type="checkbox" id="lgpd"><span>Autorizo o tratamento dos meus dados pessoais conforme a LGPD e a <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a> do SOS Virtual.</span></label>
+    <label class="lgpd"><input type="checkbox" id="lgpd"><span>Autorizo o tratamento dos meus dados pessoais conforme a LGPD e a <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a> do SOS Virtual.</span></label>
     <button class="btn" type="submit">Criar conta</button>
-    <p class="troca">Já tem conta? <a href="login.html">Entrar</a></p>
+    <p class="troca">Já tem conta? <a href="/login">Entrar</a></p>
   </form>
 </div>
 <script src="js/app.js"></script>
 <script>
-if(localStorage.getItem('sosv_token'))location.replace('dashboard.html');
+if(localStorage.getItem('sosv_token'))location.replace('/dashboard');
 const btn=document.querySelector('#form button[type=submit]');
 senha.addEventListener('input',()=>{const s=senha.value;let p=0;if(s.length>=6)p++;if(s.length>=10)p++;if(/[A-Z]/.test(s)&&/[a-z]/.test(s))p++;if(/\d/.test(s)&&/[^A-Za-z0-9]/.test(s))p++;
   forca.style.width=p*25+'%';forca.style.background=p<2?'var(--neg)':p<3?'var(--gold)':'var(--pos)';});
@@ -41,7 +41,7 @@ form.addEventListener('submit',async e=>{
   try{
     const d=await api('/auth/cadastro',{method:'POST',body:JSON.stringify({nome:nome.value.trim(),email:email.value.trim(),senha:senha.value,renda_mensal:parseFloat(renda.value)||0,lgpd_aceito:true})});
     localStorage.setItem('sosv_token',d.token);localStorage.setItem('sosv_usuario',JSON.stringify(d.usuario));
-    location.href='dashboard.html';
+    location.href='/dashboard';
   }catch(err){aviso('msg',msgErro(err),'erro');btn.disabled=false;btn.textContent='Criar conta';}
 });
 </script></body></html>
