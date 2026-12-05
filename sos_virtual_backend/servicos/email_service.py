@@ -21,6 +21,9 @@ def _enviar(destino, assunto, corpo):
     host = os.getenv("SMTP_HOST", "").strip()
 
     if not host:
+        if os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("FLASK_DEBUG", "0") != "1":
+            log.warning("SMTP nao configurado; envio de e-mail desativado")
+            return
         print(
             "\n" + "=" * 64
             + "\n[MODO DESENVOLVIMENTO: SMTP nao configurado, nenhum e-mail foi enviado]"
@@ -60,7 +63,7 @@ def _enviar(destino, assunto, corpo):
             servidor.send_message(msg)
     except Exception:
         # o erro fica so no log do servidor; mostrar ao usuario revelaria se o e-mail existe
-        log.exception("falha ao enviar e-mail")
+        log.error("falha ao enviar e-mail")
 
 
 def _em_segundo_plano(destino, assunto, corpo):

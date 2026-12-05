@@ -205,7 +205,7 @@ function montarSeletorMes(alvo, aoMudar, opcoes) {
   alvo.innerHTML =
     '<div class="seletor-mes" role="group" aria-label="Mês exibido">' +
     '<button type="button" class="btn sec peq" data-mes-ant aria-label="Mês anterior">‹</button>' +
-    '<input type="month" min="2000-01" max="2100-12" aria-label="Escolher o mês"' + (opcoes && opcoes.id ? ' id="' + opcoes.id + '"' : '') + '>' +
+    '<input type="month" min="2000-01" max="2100-12" aria-label="Escolher o mês"' + (opcoes && opcoes.id ? ' id="' + esc(opcoes.id) + '"' : '') + '>' +
     '<button type="button" class="btn sec peq" data-mes-prox aria-label="Próximo mês">›</button>' +
     '<button type="button" class="btn sec peq" data-mes-hoje>Mês atual</button></div>';
   const campo = alvo.querySelector('input'), hoje = alvo.querySelector('[data-mes-hoje]');

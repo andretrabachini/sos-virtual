@@ -1,11 +1,12 @@
 import hashlib
+import hmac
 import os
 from collections import defaultdict
 import re
 import secrets
 from datetime import datetime, timedelta
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import create_access_token, get_jwt_identity, jwt_required
 from flask_limiter.util import get_remote_address
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +39,12 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://127.0.0.1:5500/sos_virtual_fron
 MSG_ESQUECI = ("Se esse e-mail estiver cadastrado, enviamos um link para redefinir a senha. "
                f"Ele vale por {RESET_MINUTOS} minutos.")
 MSG_LINK_INVALIDO = "link inválido ou expirado: peça uma nova redefinição de senha"
+
+
+def _token_usuario(usuario):
+    chave = current_app.config["JWT_SECRET_KEY"].encode()
+    versao = hmac.new(chave, usuario.senha_hash.encode(), hashlib.sha256).hexdigest()
+    return create_access_token(identity=str(usuario.id), additional_claims={"sv": versao})
 
 
 def _erro(mensagem, status):
@@ -116,7 +123,7 @@ def cadastro():
         return _erro("esse email já está em uso", 409)
 
     # o token guarda o id como texto (exigencia das versoes novas do JWT)
-    token = create_access_token(identity=str(novo_usuario.id))
+    token = _token_usuario(novo_usuario)
     return jsonify({"token": token, "usuario": novo_usuario.para_dict()}), 201
 
 
@@ -142,7 +149,7 @@ def login():
     if not usuario or not senha_ok:
         return _erro("email ou senha incorretos", 401)
 
-    token = create_access_token(identity=str(usuario.id))
+    token = _token_usuario(usuario)
     return jsonify({"token": token, "usuario": usuario.para_dict()})
 
 
@@ -377,7 +384,7 @@ def excluir_conta():
 
     # pede a senha de novo: um token roubado sozinho nao basta para apagar a conta
     senha = dados.get("senha")
-    if not isinstance(senha, str) or not check_password_hash(usuario.senha_hash, senha):
+    if not isinstance(senha, str) or len(senha) > SENHA_MAX or not check_password_hash(usuario.senha_hash, senha):
         return _erro("senha incorreta", 403)
 
     # apaga tudo do usuario em ordem explicita (quem aponta para outras tabelas primeiro): funciona com as chaves estrangeiras do MySQL

@@ -82,7 +82,11 @@ def test_troca_correta_vale_so_para_a_senha_nova(cliente):
     cadastrar(cliente, "b@x.com")
     assert trocar(cliente, h, "senha1234", "novasenha456").status_code == 200
     assert login(cliente, "ana@x.com", "novasenha456") == 200 and login(cliente, "ana@x.com", "senha1234") == 401
-    assert trocar(cliente, h, "senha1234", "outra12345").status_code == 403       # a antiga nao serve mais como "senha atual"
+    assert trocar(cliente, h, "senha1234", "outra12345").status_code == 401  # sessao anterior revogada
+    novo = cliente.post("/api/auth/login", json={"email": "ana@x.com", "senha": "novasenha456"})
+    assert novo.status_code == 200
+    h_novo = {"Authorization": "Bearer " + novo.get_json()["token"]}
+    assert trocar(cliente, h_novo, "senha1234", "outra12345").status_code == 403  # senha antiga rejeitada mesmo com sessao valida
     assert login(cliente, "b@x.com", "senha1234") == 200                          # outro usuario nao foi afetado
 
 
