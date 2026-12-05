@@ -60,7 +60,7 @@ document.getElementById('form').addEventListener('submit', async e => {
   } catch (err) {
     msg.className = 'aviso erro';
     msg.textContent = err instanceof TypeError
-      ? 'Não consegui falar com o servidor. Confira se o backend está rodando em http://127.0.0.1:5000.'
+      ? 'Não consegui falar com o servidor. Confira se o backend está rodando em https://sos-virtual-production.up.railway.app.'
       : err.message;
     msg.hidden = false;
     btn.disabled = false; btn.textContent = 'Entrar';
