@@ -7,6 +7,9 @@ envio de e-mails do sistema (redefinicao de senha)
 - o envio roda em segundo plano: assim a resposta da API demora o mesmo tempo exista o e-mail
   ou nao (ninguem descobre quais e-mails estao cadastrados) e um SMTP lento nao trava a requisicao
 """
+import json
+import urllib.request
+import urllib.error
 import logging
 import os
 import smtplib
@@ -17,7 +20,37 @@ from email.message import EmailMessage
 log = logging.getLogger(__name__)
 
 
+def _enviar_brevo(destino, assunto, corpo, chave):
+    remetente = os.getenv("BREVO_SENDER_EMAIL", "").strip()
+    if not remetente:
+        log.error("BREVO_SENDER_EMAIL nao configurado")
+        return
+    payload = {
+        "sender": {"email": remetente, "name": os.getenv("BREVO_SENDER_NAME", "SOS Virtual")},
+        "to": [{"email": destino}],
+        "subject": assunto,
+        "textContent": corpo,
+    }
+    try:
+        req = urllib.request.Request(
+            "https://api.brevo.com/v3/smtp/email",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"api-key": chave, "Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resposta:
+            log.info("Brevo aceitou envio: HTTP %s", resposta.status)
+    except urllib.error.HTTPError as erro:
+        log.error("Brevo recusou envio: HTTP %s", erro.code)
+    except Exception:
+        log.error("falha de conexao com Brevo")
+
+
 def _enviar(destino, assunto, corpo):
+    chave = os.getenv("BREVO_API_KEY", "").strip()
+    if chave:
+        return _enviar_brevo(destino, assunto, corpo, chave)
+
     host = os.getenv("SMTP_HOST", "").strip()
 
     if not host:
