@@ -1,5 +1,5 @@
 // SOS Virtual — código compartilhado pelas páginas logadas
-const API = 'http://127.0.0.1:5000/api';
+const API = 'https://sos-virtual-production.up.railway.app/api';
 
 const brl = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -102,7 +102,7 @@ document.addEventListener('click', e => {
 
 // mensagem amigável para qualquer erro de API (servidor fora do ar ou erro de validação)
 const msgErro = e => e instanceof TypeError
-  ? 'Não consegui falar com o servidor. Confira se o backend está rodando em http://127.0.0.1:5000.'
+  ? 'Não consegui falar com o servidor. Confira se o backend está rodando em https://sos-virtual-production.up.railway.app.'
   : e.message;
 
 // mostra/esconde o aviso de uma página: aviso('msg', 'texto', 'erro') ou aviso('msg') para limpar

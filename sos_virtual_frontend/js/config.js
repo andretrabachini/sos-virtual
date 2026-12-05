@@ -1,5 +1,5 @@
-// Configuração central. Quando o backend existir, troque MOCK para false.
+// Configuração da API real do SOS Virtual.
 const CONFIG = {
-  API_URL: 'http://127.0.0.1:5000/api',
-  MOCK: true, // true = simula a API no navegador (localStorage)
+  API_URL: 'https://sos-virtual-production.up.railway.app/api',
+  MOCK: false,
 };
