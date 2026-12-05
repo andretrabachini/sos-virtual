@@ -48,6 +48,26 @@ class SecurityTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.get_json()["email"], email)
 
+    def test_transactions_are_isolated(self):
+        a = self.register("a@example.test")
+        b = self.register("b@example.test")
+        response = self.client.post("/api/transacoes", headers=self.headers(a),
+            json={"descricao": "Compra de teste", "valor": -25})
+        self.assertEqual(response.status_code, 201)
+        own = self.client.get("/api/transacoes", headers=self.headers(a))
+        self.assertEqual(own.status_code, 200)
+        rows = own.get_json()
+        self.assertEqual(len(rows), 1)
+        tid = rows[0]["id"]
+        other = self.client.get("/api/transacoes", headers=self.headers(b))
+        self.assertEqual(other.status_code, 200)
+        self.assertEqual(other.get_json(), [])
+        self.assertEqual(self.client.put(f"/api/transacoes/{tid}", headers=self.headers(b),
+            json={"descricao": "Alteracao indevida"}).status_code, 404)
+        self.assertEqual(self.client.delete(f"/api/transacoes/{tid}", headers=self.headers(b)).status_code, 404)
+        own = self.client.get("/api/transacoes", headers=self.headers(a))
+        self.assertEqual(own.get_json()[0]["descricao"], "Compra de teste")
+
     @patch("rotas.autenticacao.enviar_email_senha_alterada")
     def test_password_change_revokes_old_token(self, send_email):
         token = self.register("a@example.test")
