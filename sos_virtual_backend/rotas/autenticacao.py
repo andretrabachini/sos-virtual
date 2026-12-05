@@ -377,7 +377,7 @@ def excluir_conta():
 
     # pede a senha de novo: um token roubado sozinho nao basta para apagar a conta
     senha = dados.get("senha")
-    if not isinstance(senha, str) or not check_password_hash(usuario.senha_hash, senha):
+    if not isinstance(senha, str) or len(senha) > SENHA_MAX or not check_password_hash(usuario.senha_hash, senha):
         return _erro("senha incorreta", 403)
 
     # apaga tudo do usuario em ordem explicita (quem aponta para outras tabelas primeiro): funciona com as chaves estrangeiras do MySQL
