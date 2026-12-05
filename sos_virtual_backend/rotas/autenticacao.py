@@ -253,7 +253,7 @@ def esqueci_senha():
 
         # o token vai depois do "#": o navegador nao envia essa parte ao servidor,
         # entao ela nao aparece em logs nem em cabecalhos Referer
-        link = f"{FRONTEND_URL}/redefinir.html#token={token}"
+        link = f"{FRONTEND_URL}/redefinir#token={token}"
         enviar_email_redefinicao(usuario.email, usuario.nome, link, RESET_MINUTOS)
 
     # mesma resposta exista o e-mail ou nao: ninguem descobre quem tem conta

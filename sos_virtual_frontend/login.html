@@ -24,15 +24,15 @@ body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}
 </head>
 <body>
 <div class="caixa">
-  <a class="logo" href="index.html">SOS<i>Virtual</i></a>
+  <a class="logo" href="/">SOS<i>Virtual</i></a>
   <form id="form">
     <h1>Entrar na conta</h1>
     <p class="sub">Use o e-mail e a senha do seu cadastro.</p>
     <div id="msg" class="aviso erro" hidden role="alert"></div>
     <div class="campo"><label for="email">E-mail</label><input type="email" id="email" autocomplete="email" required></div>
-    <div class="campo"><label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password" required><a class="esqueci" href="recuperar.html">Esqueci minha senha</a></div>
+    <div class="campo"><label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password" required><a class="esqueci" href="/recuperar">Esqueci minha senha</a></div>
     <button class="btn" type="submit">Entrar</button>
-    <p class="troca">Ainda não tem conta? <a href="cadastro.html">Criar conta</a></p>
+    <p class="troca">Ainda não tem conta? <a href="/cadastro">Criar conta</a></p>
   </form>
 </div>
 
@@ -40,7 +40,7 @@ body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}
 <script src="js/senha-visivel.js"></script>
 <script>
 // quem já está logado vai direto ao painel (sessão vencida é limpa pelo app.js no primeiro 401)
-if (localStorage.getItem('sosv_token')) location.replace('dashboard.html');
+if (localStorage.getItem('sosv_token')) location.replace('/dashboard');
 // vindo da redefinição de senha: avisa que deu certo
 if (new URLSearchParams(location.search).get('senha') === 'alterada') aviso('msg', 'Senha alterada com sucesso. Entre com a nova senha.');
 const btn = document.querySelector('#form button[type=submit]');
@@ -56,7 +56,7 @@ document.getElementById('form').addEventListener('submit', async e => {
     });
     localStorage.setItem('sosv_token', d.token);
     localStorage.setItem('sosv_usuario', JSON.stringify(d.usuario));
-    location.href = 'dashboard.html';
+    location.href = '/dashboard';
   } catch (err) {
     msg.className = 'aviso erro';
     msg.textContent = err instanceof TypeError

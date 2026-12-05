@@ -361,7 +361,7 @@ async function carregarFaturas(){try{
   const f=await api('/faturas?mes='+mesf.value);
   cartoes=f.cartoes;
   listacartoes.innerHTML=cartoes.length?cartoes.map(c=>'<tr><td><b>'+esc(c.nome)+'</b></td><td>'+(c.capacidade?brl(c.capacidade):'<span class="rot">sem limite informado</span>')+'</td><td><b>'+brl(c.em_aberto)+'</b></td><td>'+(c.disponivel===null?'—':brl(c.disponivel))+'</td><td><button type="button" class="btn sec peq" data-pagar="'+c.id+'">Pagar o valor em aberto</button></td></tr>').join('')
-    :'<tr><td colspan="5" class="vazio">Nenhum cartão de crédito cadastrado. Cadastre no <a href="grafo.html">Otimizador</a>, escolhendo o tipo «Cartão de crédito».</td></tr>';
+    :'<tr><td colspan="5" class="vazio">Nenhum cartão de crédito cadastrado. Cadastre no <a href="/grafo">Otimizador</a>, escolhendo o tipo «Cartão de crédito».</td></tr>';
   formfatura.hidden=!cartoes.length;
   const atual=fcartao.value;
   fcartao.innerHTML=cartoes.map(c=>'<option>'+esc(c.nome)+'</option>').join('');

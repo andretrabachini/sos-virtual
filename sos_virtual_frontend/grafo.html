@@ -63,7 +63,7 @@ async function carregarContas(){
   listac.innerHTML=minhasContas.length?minhasContas.map(c=>'<div class="painel"><div class="linha"><h3>'+esc(c.nome)+'</h3>'+beneficio(c)+'</div>'+
     (c.forma==='cartao'?'<div class="rot"><span class="selo">Cartão de crédito</span> '+(c.capacidade?'Limite '+brl(c.capacidade)+' · em aberto '+brl(c.em_aberto)+' · disponível '+brl(c.disponivel):'Em aberto '+brl(c.em_aberto)+' (sem limite informado)')+'</div>':'<div class="rot">'+(c.capacidade?'Limite ou saldo do mês: '+brl(c.capacidade):'Sem limite informado')+'</div>')+
     '<div class="rot">'+regraConta(c)+'</div>'+
-    '<div class="acoes-linha">'+(c.forma==='cartao'?'<a class="btn sec peq" href="transacoes.html#faturas">Pagar fatura</a>':'')+'<button class="btn sec peq" data-edit="'+c.id+'">Editar</button><button class="btn perigo peq" data-del="'+c.id+'">Excluir</button></div></div>').join('')
+    '<div class="acoes-linha">'+(c.forma==='cartao'?'<a class="btn sec peq" href="/transacoes#faturas">Pagar fatura</a>':'')+'<button class="btn sec peq" data-edit="'+c.id+'">Editar</button><button class="btn perigo peq" data-del="'+c.id+'">Excluir</button></div></div>').join('')
     :'<p class="vazio">Nenhuma conta ainda. Cadastre acima as contas e cartões que você usa.</p>';
 }
 let seqMes=0;

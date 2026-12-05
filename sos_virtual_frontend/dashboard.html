@@ -27,7 +27,7 @@
     <section class="painel"><h2>Para onde o dinheiro vai</h2><div id="grafo">Carregando…</div></section>
   </div>
   <section class="painel"><h2>Parcelas dos próximos meses</h2><div id="proj"><p class="vazio">Carregando…</p></div></section>
-  <section class="painel"><div class="filtro"><h2>Últimas transações do mês</h2><a href="transacoes.html">Ver todas</a></div>
+  <section class="painel"><div class="filtro"><h2>Últimas transações do mês</h2><a href="/transacoes">Ver todas</a></div>
     <table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Valor</th></tr></thead><tbody id="tb"></tbody></table>
   </section>
 </main></div>
@@ -75,9 +75,9 @@ async function carregarGrafo(m){const minha=++seqGrafo;try{
     if(g.total_registrado>0)linhas.push('Já pago em contas: <b>'+brl(g.total_registrado)+'</b>');
     if(g.total_pendente>0)linhas.push('Sem conta definida: <b>'+brl(g.total_pendente)+'</b> (a sugestão está tracejada)');
     linhas.push((g.beneficio_total<0?'Custo estimado de juros e taxas: ':'Benefício estimado de cashback: ')+'<b>'+brl(Math.abs(g.beneficio_total))+'</b>');
-    if(g.status==='gargalo')grafo.insertAdjacentHTML('beforeend','<p class="aviso" style="margin:.8rem 0 0">'+esc(g.mensagem)+' <a href="grafo.html">Ajustar contas</a></p>');
-    grafo.insertAdjacentHTML('beforeend','<p class="rot" style="margin-top:.6rem">'+linhas.join(' · ')+' · <a href="grafo.html">ver detalhes e simular</a></p>');
-  }else grafo.innerHTML='<div>'+esc(g.mensagem)+'<br><a href="grafo.html">Cadastrar contas e cartões</a></div>';
+    if(g.status==='gargalo')grafo.insertAdjacentHTML('beforeend','<p class="aviso" style="margin:.8rem 0 0">'+esc(g.mensagem)+' <a href="/grafo">Ajustar contas</a></p>');
+    grafo.insertAdjacentHTML('beforeend','<p class="rot" style="margin-top:.6rem">'+linhas.join(' · ')+' · <a href="/grafo">ver detalhes e simular</a></p>');
+  }else grafo.innerHTML='<div>'+esc(g.mensagem)+'<br><a href="/grafo">Cadastrar contas e cartões</a></div>';
 }catch(e){if(minha===seqGrafo)grafo.textContent=msgErro(e);}}
 
 montarSeletorMes(document.getElementById('seletor-mes'),m=>{carregarResumo(m);carregarGrafo(m);});
@@ -87,7 +87,7 @@ carregarResumo(mesSelecionado());carregarGrafo(mesSelecionado());
 (async()=>{try{
   const p=await api('/simulacoes/projecao?meses=6');
   const total=p.meses.reduce((s,x)=>s+x.comprometido,0);
-  if(!total){proj.innerHTML='<p class="vazio">Nenhuma parcela futura registrada. Registre uma compra parcelada ou importe um extrato com compras parceladas em <a href="transacoes.html#parcelas">Transações</a>.</p>';return;}
+  if(!total){proj.innerHTML='<p class="vazio">Nenhuma parcela futura registrada. Registre uma compra parcelada ou importe um extrato com compras parceladas em <a href="/transacoes#parcelas">Transações</a>.</p>';return;}
   const renda=p.renda_mensal,maior=Math.max(...p.meses.map(x=>x.comprometido));
   const linhas=x=>{
     const [ano,mm]=x.mes.split('-'),nome=new Date(ano,mm-1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
@@ -100,6 +100,6 @@ carregarResumo(mesSelecionado());carregarGrafo(mesSelecionado());
   };
   proj.innerHTML='<p class="rot" style="margin-bottom:1rem">Parcelas que ainda vão vencer. Vêm das compras parceladas que você registrou em Transações e das reconhecidas nos extratos importados (ex.: "PARC 02/05"). Clique em um mês para ver quais compras formam o valor.</p>'+
     p.meses.map(linhas).join('')+
-    '<p class="rot">'+(renda?'A barra mostra quanto da sua renda mensal já está comprometido por parcelas. ':'Informe sua renda mensal no cadastro para ver quanto sobra livre em cada mês. ')+'<a href="transacoes.html#parcelas">Gerenciar compras parceladas</a></p>';
+    '<p class="rot">'+(renda?'A barra mostra quanto da sua renda mensal já está comprometido por parcelas. ':'Informe sua renda mensal no cadastro para ver quanto sobra livre em cada mês. ')+'<a href="/transacoes#parcelas">Gerenciar compras parceladas</a></p>';
 }catch(e){proj.innerHTML='<p class="vazio">'+esc(msgErro(e))+'</p>';}})();
 </script></body></html>
