@@ -136,7 +136,7 @@
       '<div class="campo"><label for="cf-nova2">Confirmar nova senha</label><input type="password" id="cf-nova2" autocomplete="new-password"></div>' +
       '<div id="cf-msg" class="aviso" hidden role="status"></div>' +
       '<button class="btn" type="submit">Alterar senha</button></form>' +
-      '<p class="rot" style="margin-top:1.2rem">Não lembra a senha atual? <a href="recuperar.html">Recupere o acesso por e-mail</a>.</p>';
+      '<p class="rot" style="margin-top:1.2rem">Não lembra a senha atual? <a href="/recuperar">Recupere o acesso por e-mail</a>.</p>';
     comOlho(painel);
     const campo = id => painel.querySelector(id);
     campo('#cf-senha').addEventListener('submit', async e => {
@@ -188,7 +188,7 @@
     painel.querySelector('#cf-sair-tudo').addEventListener('click', () => {
       if (!confirm('Sair e apagar tudo o que este navegador guardou do SOS Virtual (login e preferências)? Seus dados na conta não são afetados.')) return;
       localStorage.clear(); sessionStorage.clear();
-      location.href = 'login.html';
+      location.href = '/login';
     });
   };
 
@@ -207,7 +207,7 @@
 
   render.privacidade = painel => {
     painel.innerHTML =
-      '<h3>Privacidade e dados</h3><p class="rot">Conforme a LGPD, você pode baixar uma cópia dos seus dados ou excluir a conta. <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>' +
+      '<h3>Privacidade e dados</h3><p class="rot">Conforme a LGPD, você pode baixar uma cópia dos seus dados ou excluir a conta. <a href="/privacidade" target="_blank" rel="noopener">Política de Privacidade</a></p>' +
       '<div class="conta-linha"><div><b>Exportar meus dados</b><div class="rot">Baixa um arquivo com seu perfil, transações, metas, alertas, contas e compras parceladas. A senha não faz parte do arquivo.</div></div>' +
       '<button type="button" class="btn sec" id="cf-export">Baixar meus dados</button></div>' +
       '<div id="cf-msg" class="aviso" hidden role="status"></div>' +
@@ -229,7 +229,7 @@
       try {
         await api('/auth/conta', { method: 'DELETE', body: JSON.stringify({ senha: senha.value }) });
         localStorage.clear(); sessionStorage.clear();
-        location.href = 'index.html';
+        location.href = '/';
       } catch (err) { mensagem(painel, msgErro(err), 'erro'); liberar(); }
     });
   };

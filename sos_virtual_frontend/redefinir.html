@@ -25,7 +25,7 @@ body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}
 </head>
 <body>
 <div class="caixa">
-  <a class="logo" href="index.html">SOS<i>Virtual</i></a>
+  <a class="logo" href="/">SOS<i>Virtual</i></a>
   <form id="form">
     <h1>Criar nova senha</h1>
     <p class="sub">Escolha uma senha com pelo menos 8 caracteres.</p>
@@ -33,12 +33,12 @@ body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}
     <div class="campo"><label for="senha">Nova senha</label><input type="password" id="senha" autocomplete="new-password" required><div class="forca"><i id="forca"></i></div></div>
     <div class="campo"><label for="senha2">Confirmar nova senha</label><input type="password" id="senha2" autocomplete="new-password" required></div>
     <button class="btn" type="submit">Salvar nova senha</button>
-    <p class="troca"><a href="login.html">Voltar para o login</a></p>
+    <p class="troca"><a href="/login">Voltar para o login</a></p>
   </form>
   <div id="invalido" class="cartao" hidden>
     <h1>Link inválido</h1>
     <p class="sub">Esse link de redefinição não é válido ou já expirou. Peça um novo para continuar.</p>
-    <a class="btn" href="recuperar.html" style="text-align:center">Pedir novo link</a>
+    <a class="btn" href="/recuperar" style="text-align:center">Pedir novo link</a>
   </div>
 </div>
 
@@ -69,7 +69,7 @@ document.getElementById('form').addEventListener('submit', async e => {
     await api('/auth/redefinir-senha', { method: 'POST', body: JSON.stringify({ token, nova_senha: senha.value }) });
     // encerra qualquer sessão antiga deste navegador e leva ao login
     localStorage.removeItem('sosv_token'); localStorage.removeItem('sosv_usuario');
-    location.href = 'login.html?senha=alterada';
+    location.href = '/login?senha=alterada';
   } catch (err) {
     if (/link inválido/i.test(err.message)) { document.getElementById('form').hidden = true; document.getElementById('invalido').hidden = false; return; }
     aviso('msg', msgErro(err), 'erro');

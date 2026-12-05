@@ -1,4 +1,4 @@
-// Login (index.html)
+// Login (/)
 Auth.redirecionarSeLogado();
 
 const form = document.getElementById('form-login');
@@ -20,7 +20,7 @@ form.addEventListener('submit', async e => {
       body: { email: form.email.value.trim(), senha: form.senha.value }
     });
     Auth.salvarSessao(token, usuario);
-    location.href = 'dashboard.html';
+    location.href = '/dashboard';
   } catch (err) {
     erro.textContent = err.message; erro.hidden = false;
     btn.disabled = false; btn.textContent = 'Entrar na conta →';

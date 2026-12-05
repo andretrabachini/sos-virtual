@@ -24,20 +24,20 @@ body{display:grid;place-items:center;min-height:100vh;padding:1.5rem}
 </head>
 <body>
 <div class="caixa">
-  <a class="logo" href="index.html">SOS<i>Virtual</i></a>
+  <a class="logo" href="/">SOS<i>Virtual</i></a>
   <form id="form">
     <h1>Esqueceu a senha?</h1>
     <p class="sub">Informe o e-mail da sua conta. Se ele estiver cadastrado, enviaremos um link para você criar uma nova senha.</p>
     <div id="msg" class="aviso erro" hidden role="alert"></div>
     <div class="campo"><label for="email">E-mail</label><input type="email" id="email" autocomplete="email" required></div>
     <button class="btn" type="submit">Enviar link de redefinição</button>
-    <p class="troca"><a href="login.html">Voltar para o login</a></p>
+    <p class="troca"><a href="/login">Voltar para o login</a></p>
   </form>
   <div id="ok" class="cartao" hidden role="status">
     <h1>Confira seu e-mail</h1>
     <p class="sub" id="ok-texto"></p>
     <p class="rot">Não chegou? Veja a caixa de spam e, se precisar, peça um novo link.</p>
-    <p class="troca"><a href="login.html">Voltar para o login</a></p>
+    <p class="troca"><a href="/login">Voltar para o login</a></p>
   </div>
 </div>
 
